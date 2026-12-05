@@ -24,3 +24,33 @@ def check_balance(amount, balance):
         return True
     else:
         return False
+
+def evaluate_transaction(customer_id, amount):
+
+    customer = get_customer(customer_id)
+
+    if customer is None:
+        return None
+
+    income = customer["income"]
+    balance = customer["balance"]
+    severity = severity_normal
+    reasons = []
+
+    if check_income_limit(amount, income):
+        severity = max(severity, severity_income_limit)
+        reasons.append("Amount exceeds income-based limit")
+
+    if check_balance(amount, balance):
+
+        severity = max(severity, severity_insufficient_balance)
+        reasons.append("Insufficient bank balance")
+
+    return {
+        "customer_id": customer_id,
+        "amount": amount,
+        "severity": severity,
+        "reasons": reasons,
+        "income_limit": income_limit_percentage * income,
+        "balance": balance
+    }
