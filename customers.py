@@ -140,27 +140,30 @@ def display_customer(customer_id):
     print("----------------------------")
 
 def validate_amount(raw_amount):
+
     raw_amount = raw_amount.strip()
-    if raw_amount.isdigit():
 
-        amount = int(raw_amount)
-
-        if amount > 0:
-            return amount
-        else:
-            return None
-
-    else:
+    if not raw_amount.isascii() or not raw_amount.isdigit():
         return None
+
+    try:
+        amount = int(raw_amount)
+    except ValueError:
+        return None
+
+    if amount > 0:
+        return amount
+
+    return None
 
 def validate_recipient(recipient, method):
 
     recipient = recipient.strip()
-    method = method.lower()
+    method = method.strip().lower()
 
     if method == "phone":
 
-        if len(recipient) == 10 and recipient.isdigit():
+        if len(recipient) == 10 and recipient.isdigit() and recipient.isacii():
             return True
         else:
             return False
