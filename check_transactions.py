@@ -1,8 +1,11 @@
 from transactions import (
     check_income_limit,
     check_balance,
-    evaluate_transaction
+    evaluate_transaction,
+    execute_transaction
 )
+
+from customers import get_customer
 
 #test 1: income based flagging
 
@@ -78,5 +81,95 @@ evaluate_transaction("C101", 5000)
 assert get_customer("C101")["balance"] == original_balance
 
 print("TEST 8: Passed")
+
+# TEST 9: Successful transaction
+
+customer = get_customer("C101")
+original_balance = customer["balance"]
+
+result = execute_transaction("C101", 5000, True)
+
+assert result["status"] == "SUCCESS"
+assert result["previous_balance"] == original_balance
+assert result["remaining_balance"] == original_balance - 5000
+assert customer["balance"] == original_balance - 5000
+
+# Restore balance for subsequent tests
+
+customer["balance"] = original_balance
+
+print("TEST 9: Passed")
+
+
+# TEST 10: Insufficient balance
+
+result = execute_transaction("C101", 30000, True)
+
+assert result["status"] == "FAILED"
+assert result["reason"] == "Insufficient bank balance"
+assert customer["balance"] == original_balance
+
+print("TEST 10: Passed")
+
+
+# TEST 11: Incorrect PIN
+
+result = execute_transaction("C101", 5000, False)
+
+assert result["status"] == "FAILED"
+assert result["reason"] == "PIN verification failed"
+assert customer["balance"] == original_balance
+
+print("TEST 11: Passed")
+
+
+# TEST 12: Transaction equal to available balance
+
+result = execute_transaction("C101", original_balance, True)
+
+assert result["status"] == "SUCCESS"
+assert customer["balance"] == 0
+
+customer["balance"] = original_balance
+
+print("TEST 12: Passed")
+
+
+# TEST 13: Invalid customer ID
+
+result = execute_transaction("C999", 5000, True)
+
+assert result["status"] == "FAILED"
+assert result["reason"] == "Invalid customer ID"
+
+print("TEST 13: Passed")
+
+
+# TEST 14: Invalid transaction amounts
+
+assert execute_transaction("C101", 0, True)["status"] == "FAILED"
+assert execute_transaction("C101", -500, True)["status"] == "FAILED"
+assert execute_transaction("C101", 500.50, True)["status"] == "FAILED"
+assert execute_transaction("C101", "500", True)["status"] == "FAILED"
+
+assert customer["balance"] == original_balance
+
+print("TEST 14: Passed")
+
+
+# TEST 15: Flagged but permissible transaction
+
+evaluation = evaluate_transaction("C101", 15000)
+
+assert evaluation["severity"] == 3
+
+result = execute_transaction("C101", 15000, True)
+
+assert result["status"] == "SUCCESS"
+assert customer["balance"] == original_balance - 15000
+
+customer["balance"] = original_balance
+
+print("TEST 15: Passed")
 
 print("\nAll transaction tests passed.")

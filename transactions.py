@@ -54,3 +54,55 @@ def evaluate_transaction(customer_id, amount):
         "income_limit": income_limit_percentage * income,
         "balance": balance
     }
+
+# Complete a transaction after successful authentication
+
+def execute_transaction(customer_id, amount, pin_verified):
+
+    customer = get_customer(customer_id)
+
+    if customer is None:
+        return {
+            "status": "FAILED",
+            "reason": "Invalid customer ID"
+        }
+
+    # Ensure the amount is valid
+
+    if type(amount) != int or amount <= 0:
+        return {
+            "status": "FAILED",
+            "reason": "Invalid transaction amount"
+        }
+
+    # Check available balance
+
+    if check_balance(amount, customer["balance"]):
+        return {
+            "status": "FAILED",
+            "reason": "Insufficient bank balance"
+        }
+
+    # Check authentication result
+
+    if not pin_verified:
+        return {
+            "status": "FAILED",
+            "reason": "PIN verification failed"
+        }
+
+    # Store balance before completing transaction
+
+    previous_balance = customer["balance"]
+
+    # Complete transaction
+
+    customer["balance"] -= amount
+
+    return {
+        "status": "SUCCESS",
+        "customer_id": customer_id,
+        "amount": amount,
+        "previous_balance": previous_balance,
+        "remaining_balance": customer["balance"]
+    }
