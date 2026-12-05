@@ -11,6 +11,8 @@ from customers import (
     validate_recipient
 )
 
+from events import next_event_id
+
 #true => rule violated
 #false => rule not violated
 
@@ -150,11 +152,18 @@ def process_transaction(customer_id):
     #step 3: accept and validate transaction amt
 
     raw_amount = input("Enter transaction amount (Rs.): ")
+
+    event_id = next_event_id()
+
     amount = validate_amount(raw_amount)
-    
+
     if amount is None:
         print("Invalid transaction amount")
         return
+
+    transaction_id = f"T{event_id:04d}"
+    print("Event ID:", event_id)
+    print("Transaction ID:", transaction_id)
 
     #step 4: evaluate transaction
     evaluation = evaluate_transaction(customer_id, amount)
