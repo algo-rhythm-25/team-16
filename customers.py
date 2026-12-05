@@ -163,23 +163,26 @@ def validate_recipient(recipient, method):
 
     if method == "phone":
 
-        if len(recipient) == 10 and recipient.isdigit() and recipient.isascii():
+        if len(recipient) == 10 and recipient.isascii() and recipient.isdigit():
             return True
         else:
             return False
-    elif method == "qr":
 
-        if recipient == "":
-            return False
+    elif method == "qr":
 
         parts = recipient.split("@")
 
-        if len(parts) == 2:
-            if parts[0] != "" and parts[1] != "":
-                if " " not in recipient:
-                    return True
+        if len(parts) != 2:
+            return False
 
-        return False
+        if parts[0] == "" or parts[1] == "":
+            return False
+
+        for character in recipient:
+            if character.isspace():
+                return False
+
+        return True
 
     else:
         return False
