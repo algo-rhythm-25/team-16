@@ -172,4 +172,50 @@ customer["balance"] = original_balance
 
 print("TEST 15: Passed")
 
+def evaluate_transaction(customer_id, amount, behaviour_result=None):
+
+    customer = get_customer(customer_id)
+
+    if customer is None:
+        return None
+
+    income = customer["income"]
+    balance = customer["balance"]
+
+    severity = severity_normal
+    reasons = []
+
+    # Rule 1: Income-based limit
+
+    if check_income_limit(amount, income):
+
+        severity = max(severity, severity_income_limit)
+        reasons.append("Amount exceeds income-based limit")
+
+    # Rule 2: Personalised behavioural limit
+
+    if behaviour_result is not None:
+
+        if behaviour_result["flagged"]:
+
+            severity = max(severity, severity_unusual_amount)
+            reasons.append("Unusual transaction amount")
+
+    # Rule 3: Available bank balance
+
+    if check_balance(amount, balance):
+
+        severity = max(severity, severity_insufficient_balance)
+        reasons.append("Insufficient bank balance")
+
+    return {
+        "customer_id": customer_id,
+        "amount": amount,
+        "severity": severity,
+        "reasons": reasons,
+        "income_limit": income_limit_percentage * income,
+        "balance": balance,
+        "behaviour": behaviour_result
+    }
+
 print("\nAll transaction tests passed.")

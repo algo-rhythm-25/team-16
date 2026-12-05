@@ -2,7 +2,8 @@ from config import (
     income_limit_percentage,
     severity_normal,
     severity_income_limit,
-    severity_insufficient_balance
+    severity_insufficient_balance,
+    severity_unusual_amount
 )
 
 from customers import (
@@ -31,7 +32,7 @@ def check_balance(amount, balance):
     else:
         return False
 
-def evaluate_transaction(customer_id, amount):
+def evaluate_transaction(customer_id, amount, behaviour_result=None):
 
     customer = get_customer(customer_id)
 
@@ -40,25 +41,36 @@ def evaluate_transaction(customer_id, amount):
 
     income = customer["income"]
     balance = customer["balance"]
+
     severity = severity_normal
     reasons = []
 
+    #rule 1: income based limit
     if check_income_limit(amount, income):
         severity = max(severity, severity_income_limit)
         reasons.append("Amount exceeds income-based limit")
+    
+    #rule 2: personalised behaviour limit
+    if behaviour_result is not None:
+         if behaviour_result["flagged"]:
 
+            severity = max(severity, severity_unusual_amount)
+            reasons.append("Unusual transaction amount")
+
+    #rule 3: available bank balance
     if check_balance(amount, balance):
-
         severity = max(severity, severity_insufficient_balance)
         reasons.append("Insufficient bank balance")
 
+    #return evaluation result
     return {
         "customer_id": customer_id,
         "amount": amount,
         "severity": severity,
         "reasons": reasons,
         "income_limit": income_limit_percentage * income,
-        "balance": balance
+        "balance": balance,
+        "bheaviour": behaviour_result
     }
 
 # Complete a transaction after successful authentication
