@@ -163,7 +163,7 @@ def validate_recipient(recipient, method):
 
     if method == "phone":
 
-        if len(recipient) == 10 and recipient.isdigit() and recipient.isacii():
+        if len(recipient) == 10 and recipient.isdigit() and recipient.isascii():
             return True
         else:
             return False
