@@ -2,7 +2,8 @@ from transactions import (
     check_income_limit,
     check_balance,
     evaluate_transaction,
-    execute_transaction
+    execute_transaction,
+    prepare_amount_alert
 )
 
 from customers import get_customer
@@ -172,50 +173,186 @@ customer["balance"] = original_balance
 
 print("TEST 15: Passed")
 
-def evaluate_transaction(customer_id, amount, behaviour_result=None):
+# Sample behavioural results for integration testing
 
-    customer = get_customer(customer_id)
+unusual_behaviour = {
+    "flagged": True,
+    "severity": 3,
+    "average": 300,
+    "threshold": 900,
+    "history_count": 5
+}
 
-    if customer is None:
-        return None
+normal_behaviour = {
+    "flagged": False,
+    "severity": 0,
+    "average": 300,
+    "threshold": 900,
+    "history_count": 5
+}
 
-    income = customer["income"]
-    balance = customer["balance"]
+insufficient_history = {
+    "flagged": False,
+    "severity": 0,
+    "average": None,
+    "threshold": None,
+    "history_count": 2
+}
 
-    severity = severity_normal
-    reasons = []
 
-    # Rule 1: Income-based limit
+# TEST 16: Behavioural anomaly only
 
-    if check_income_limit(amount, income):
+result = evaluate_transaction("C101", 5000, unusual_behaviour)
 
-        severity = max(severity, severity_income_limit)
-        reasons.append("Amount exceeds income-based limit")
+assert result["severity"] == 3
+assert result["reasons"] == ["Unusual transaction amount"]
 
-    # Rule 2: Personalised behavioural limit
+print("TEST 16: Passed")
 
-    if behaviour_result is not None:
 
-        if behaviour_result["flagged"]:
+# TEST 17: Normal behavioural result
 
-            severity = max(severity, severity_unusual_amount)
-            reasons.append("Unusual transaction amount")
+result = evaluate_transaction("C101", 500, normal_behaviour)
 
-    # Rule 3: Available bank balance
+assert result["severity"] == 0
+assert result["reasons"] == []
 
-    if check_balance(amount, balance):
+print("TEST 17: Passed")
 
-        severity = max(severity, severity_insufficient_balance)
-        reasons.append("Insufficient bank balance")
 
-    return {
-        "customer_id": customer_id,
-        "amount": amount,
-        "severity": severity,
-        "reasons": reasons,
-        "income_limit": income_limit_percentage * income,
-        "balance": balance,
-        "behaviour": behaviour_result
-    }
+# TEST 18: Income and behavioural rules violated
+
+result = evaluate_transaction("C101", 15000, unusual_behaviour)
+
+assert result["severity"] == 3
+assert len(result["reasons"]) == 2
+
+print("TEST 18: Passed")
+
+
+# TEST 19: All three rules violated
+
+result = evaluate_transaction("C101", 30000, unusual_behaviour)
+
+assert result["severity"] == 4
+assert len(result["reasons"]) == 3
+
+print("TEST 19: Passed")
+
+
+# TEST 20: Insufficient behavioural history
+
+result = evaluate_transaction("C101", 5000, insufficient_history)
+
+assert result["severity"] == 0
+assert result["reasons"] == []
+
+print("TEST 20: Passed")
+
+
+# TEST 21: Behavioural evidence retained
+
+result = evaluate_transaction("C101", 5000, unusual_behaviour)
+
+assert result["behaviour"]["average"] == 300
+assert result["behaviour"]["threshold"] == 900
+assert result["behaviour"]["history_count"] == 5
+
+print("TEST 21: Passed")
+
+
+# TEST 22: Behaviour module unavailable
+
+result = evaluate_transaction("C101", 15000)
+
+assert result["behaviour"] is None
+assert result["severity"] == 3
+
+print("TEST 22: Passed")
+
+# TEST 23: Normal transaction generates no alert
+
+evaluation = evaluate_transaction("C101", 500)
+
+alert_data = prepare_amount_alert(evaluation, 1, "T0001")
+
+assert alert_data is None
+
+print("TEST 23: Passed")
+
+
+# TEST 24: Income-based alert
+
+evaluation = evaluate_transaction("C101", 15000)
+
+alert_data = prepare_amount_alert(evaluation, 2, "T0002")
+
+assert alert_data["severity"] == 3
+assert alert_data["customer_id"] == "C101"
+assert alert_data["event_id"] == 2
+assert alert_data["details"]["transaction_id"] == "T0002"
+assert alert_data["details"]["amount"] == 15000
+
+assert alert_data["details"]["outcome_at_detection"] == "PENDING_PIN"
+
+print("TEST 24: Passed")
+
+
+# TEST 25: Insufficient balance alert
+
+evaluation = evaluate_transaction("C101", 30000)
+
+alert_data = prepare_amount_alert(evaluation, 3, "T0003")
+
+assert alert_data["severity"] == 4
+assert len(alert_data["reasons"]) == 2
+assert alert_data["details"]["balance_at_detection"] == 25000
+
+assert alert_data["details"]["outcome_at_detection"] == (
+    "REJECTED_INSUFFICIENT_BALANCE"
+)
+
+print("TEST 25: Passed")
+
+
+# TEST 26: Behavioural anomaly evidence
+
+evaluation = evaluate_transaction(
+    "C101", 5000, unusual_behaviour
+)
+
+alert_data = prepare_amount_alert(evaluation, 4, "T0004")
+
+assert alert_data["severity"] == 3
+
+assert alert_data["details"]["behaviour"]["average"] == 300
+assert alert_data["details"]["behaviour"]["threshold"] == 900
+assert alert_data["details"]["behaviour"]["history_count"] == 5
+
+print("TEST 26: Passed")
+
+
+# TEST 27: Alert preserves original evidence
+
+evaluation = evaluate_transaction(
+    "C101", 15000, unusual_behaviour.copy()
+)
+
+alert_data = prepare_amount_alert(evaluation, 5, "T0005")
+
+evaluation["reasons"].clear()
+evaluation["behaviour"]["average"] = 1000
+
+assert len(alert_data["reasons"]) == 2
+assert alert_data["details"]["behaviour"]["average"] == 300
+
+print("TEST 27: Passed")
+
+
+# TEST 28: Invalid customer evaluation
+
+assert prepare_amount_alert(None, 6, "T0006") is None
+
+print("TEST 28: Passed")
 
 print("\nAll transaction tests passed.")

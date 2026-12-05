@@ -45,24 +45,29 @@ def evaluate_transaction(customer_id, amount, behaviour_result=None):
     severity = severity_normal
     reasons = []
 
-    #rule 1: income based limit
+    # Rule 1: Income-based limit
+
     if check_income_limit(amount, income):
+
         severity = max(severity, severity_income_limit)
         reasons.append("Amount exceeds income-based limit")
-    
-    #rule 2: personalised behaviour limit
+
+    # Rule 2: Personalised behavioural limit
+
     if behaviour_result is not None:
-         if behaviour_result["flagged"]:
+
+        if behaviour_result["flagged"]:
 
             severity = max(severity, severity_unusual_amount)
             reasons.append("Unusual transaction amount")
 
-    #rule 3: available bank balance
+    # Rule 3: Available bank balance
+
     if check_balance(amount, balance):
+
         severity = max(severity, severity_insufficient_balance)
         reasons.append("Insufficient bank balance")
 
-    #return evaluation result
     return {
         "customer_id": customer_id,
         "amount": amount,
@@ -70,9 +75,45 @@ def evaluate_transaction(customer_id, amount, behaviour_result=None):
         "reasons": reasons,
         "income_limit": income_limit_percentage * income,
         "balance": balance,
-        "bheaviour": behaviour_result
+        "behaviour": behaviour_result
     }
+def prepare_amount_alert(evaluation, event_id, transaction_id):
 
+    if evaluation is None:
+        return None
+
+    if evaluation["severity"] == severity_normal:
+        return None
+    #determine transaction outcome at detection
+
+    if evaluation["amount"] > evaluation["balance"]:
+        outcome = "REJECTED_INSUFFICIENT_BALANCE"
+    else:
+        outcome = "PENDING_PIN"
+
+    #preserve behavioural evidence
+    behaviour_details = evaluation["behaviour"]
+
+    if behaviour_details is not None:
+        behaviour_details = behaviour_details.copy()
+
+    #prepare alert information
+    return {
+        "event_id": event_id,
+        "customer_id": evaluation["customer_id"],
+        "severity": evaluation["severity"],
+        "reasons": evaluation["reasons"].copy(),
+        "event_type": "TRANSACTION",
+
+        "details": {
+            "transaction_id": transaction_id,
+            "amount": evaluation["amount"],
+            "income_limit": evaluation["income_limit"],
+            "balance_at_detection": evaluation["balance"],
+            "behaviour": behaviour_details,
+            "outcome_at_detection": outcome
+        }
+    }
 # Complete a transaction after successful authentication
 
 def execute_transaction(customer_id, amount, pin_verified):
@@ -125,7 +166,7 @@ def execute_transaction(customer_id, amount, pin_verified):
         "remaining_balance": customer["balance"]
     }
 
-def process_transaction(customer_id):
+def process_transaction(customer_id, alert_handler=None):
 
     print("\n----- MAKE A TRANSACTION -----")
 
@@ -186,6 +227,7 @@ def process_transaction(customer_id):
 
     #step 5: identify sus activity
     if evaluation["severity"] > severity_normal:
+
         print("\nSuspcious activity detected.")
         print("Severity:", evaluation["severity"])
 
@@ -194,6 +236,16 @@ def process_transaction(customer_id):
         for reason in evaluation["reasons"]:
             print("-", reason)
 
+        alert_data = prepare_amount_alert(
+            evaluation,
+            event_id,
+            transaction_id
+        )
+
+        if alert_handler is not None:
+            alert_handler(alert_data)
+        else:
+            print("Alert storage pending integration.")
             #integrate alert storage here
     else:
         print("\nNo suspicious amount detected.")
