@@ -1,5 +1,5 @@
 from customers import display_customer
-
+from transactions import process_transaction
 
 def customer_menu(customer_id):
 
@@ -13,7 +13,7 @@ def customer_menu(customer_id):
         choice = input("Enter your choice: ").strip()
 
         if choice == "1":
-            print("Transaction processing under development.")
+           process_transaction(customer_id)
 
         elif choice == "2":
             display_customer(customer_id)

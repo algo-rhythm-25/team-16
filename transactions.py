@@ -5,7 +5,11 @@ from config import (
     severity_insufficient_balance
 )
 
-from customers import get_customer
+from customers import (
+    get_customer,
+    validate_amount,
+    validate_recipient
+)
 
 #true => rule violated
 #false => rule not violated
@@ -106,3 +110,80 @@ def execute_transaction(customer_id, amount, pin_verified):
         "previous_balance": previous_balance,
         "remaining_balance": customer["balance"]
     }
+
+def process_transaction(customer_id):
+
+    print("\n----- MAKE A TRANSACTION -----")
+
+    #step 1: select a payment method
+
+    print("1. Phone number")
+    print("2. QR Code")
+    print("3. Cancel transaction")
+
+    choice = input("Select payment method: ").strip()
+
+    if choice == "1":
+        method = "phone"
+        recipient = input("Enter recipient phone number: ")
+
+    elif choice == "2":
+        method = "qr"
+        recipient = input("Enter recipient UPI ID: ")
+
+    elif choice == "3":
+        print("Transaction cancelled.")
+        return
+
+    else:
+        print("Invalid payment method.")
+        return
+
+    #step 2: validate recipient
+
+    recipient = recipient.strip()
+
+    if not validate_recipient(recipient, method):
+        print("Invalid recipient details")
+        return
+
+    #step 3: accept and validate transaction amt
+
+    raw_amount = input("Enter transaction amount (Rs.): ")
+    amount = validate_amount(raw_amount)
+    
+    if amount is None:
+        print("Invalid transaction amount")
+        return
+
+    #step 4: evaluate transaction
+    evaluation = evaluate_transaction(customer_id, amount)
+
+    if evaluation is None:
+        print("Invalid customer ID.")
+        return
+
+    #step 5: identify sus activity
+    if evaluation["severity"] > severity_normal:
+        print("\nSuspcious activity detected.")
+        print("Severity:", evaluation["severity"])
+
+        print("Reasons:")
+
+        for reason in evaluation["reasons"]:
+            print("-", reason)
+
+            #integrate alert storage here
+    else:
+        print("\nNo suspicious amount detected.")
+    
+    #step 6: check if payment can proceed
+
+    if amount > evaluation["balance"]:
+        print("Transaction rejected: Insufficient bank balance.")
+        return 
+    
+    #step 7: pin verification (PENDING INTEGRATION)
+
+    print("PIN verification module pending integration")
+    print("Transaction has been completed.")
