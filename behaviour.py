@@ -1,29 +1,29 @@
 import config
-from queue_ds import Queue; 
+from queue_ds import Queue
 from customers import customer_exists
-behavior = {}
+behaviour = {}
 
-def initialize_behavior(customer_id):
+def initialize_behaviour(customer_id):
     if not customer_exists(customer_id):
         return
 
-    if customer_id not in behavior:
-        behavior[customer_id] = {
+    if customer_id not in behaviour:
+        behaviour[customer_id] = {
             "transaction_history": Queue(),
             "running_sum": 0
         }
 
 def calculate_average(customer_id):
-    if customer_id not in behavior:
+    if customer_id not in behaviour:
         return None
 
-    history = behavior[customer_id]["transaction_history"]
+    history = behaviour[customer_id]["transaction_history"]
     count = history.size()
 
     if count == 0:
         return None
 
-    return behavior[customer_id]["running_sum"] / count
+    return behaviour[customer_id]["running_sum"] / count
 
 
 def check_unusual_amount(customer_id, amount):
@@ -31,16 +31,16 @@ def check_unusual_amount(customer_id, amount):
     if not customer_exists(customer_id):
         return {
             "flagged": False,
-            "severity": config.severity_invalid_id,
+            "severity": config.severity_normal,
             "average": None,
             "threshold": None,
             "history_count": 0
         }
 
     # Create a behaviour record if one doesn't exist
-    initialize_behavior(customer_id)
+    initialize_behaviour(customer_id)
 
-    history = behavior[customer_id]["transaction_history"]
+    history = behaviour[customer_id]["transaction_history"]
     count = history.size()
     average = calculate_average(customer_id)
 
@@ -78,14 +78,17 @@ def update_history(customer_id, amount):
     if not customer_exists(customer_id):
         return
 
-    initialize_behavior(customer_id)
+    if not isinstance(amount, int) or isinstance(amount, bool) or amount <= 0:
+        return
 
-    history = behavior[customer_id]["transaction_history"]
+    initialize_behaviour(customer_id)
+
+    history = behaviour[customer_id]["transaction_history"]
 
     if history.size() >= config.history_size:
         oldest_amount = history.dequeue()
-        behavior[customer_id]["running_sum"] -= oldest_amount
+        behaviour[customer_id]["running_sum"] -= oldest_amount
 
     history.enqueue(amount)
-    behavior[customer_id]["running_sum"] += amount
+    behaviour[customer_id]["running_sum"] += amount
 
