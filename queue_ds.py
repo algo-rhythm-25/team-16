@@ -60,7 +60,7 @@ class Queue:
         temp = temp.next
   
   def __iter__(self):
-     node = self.head
+     node = self.front
      while node:
         yield node.data
         node = node.next 
