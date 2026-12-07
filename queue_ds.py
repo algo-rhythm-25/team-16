@@ -62,5 +62,5 @@ class Queue:
   def __iter__(self):
      node = self.front
      while node:
-        yield node.data
+        yield node.value
         node = node.next 
