@@ -14,6 +14,10 @@ from customers import (
 
 from events import next_event_id
 
+from authentication import verify_transaction_pin
+
+from behaviour import check_unusual_amount, update_history
+
 #true => rule violated
 #false => rule not violated
 
@@ -218,8 +222,10 @@ def process_transaction(customer_id, alert_handler=None):
     print("Event ID:", event_id)
     print("Transaction ID:", transaction_id)
 
-    #step 4: evaluate transaction
-    evaluation = evaluate_transaction(customer_id, amount)
+    #step 4: check personalised behaviour
+    behaviour_result = check_unusual_amount(customer_id, amount)
+
+    evaluation = evaluate_transaction(customer_id, amount, behaviour_result)
 
     if evaluation is None:
         print("Invalid customer ID.")
@@ -258,5 +264,35 @@ def process_transaction(customer_id, alert_handler=None):
     
     #step 7: pin verification (PENDING INTEGRATION)
 
-    print("PIN verification module pending integration")
-    print("Transaction has been completed.")
+    pin_verified = verify_transaction_pin(
+        customer_id,
+        alert_handler=alert_handler,
+        transaction_id=transaction_id
+    )
+
+    if not pin_verified:
+        print("Transaction rejected: PIN verification failed.")
+        return
+
+    #step 8: execute transaction
+
+    result = execute_transaction(
+        customer_id,
+        amount,
+        pin_verified
+    )
+
+    if result["status"] == "SUCCESS":
+
+        print("\nTransaction completed successfully.")
+        print("Amount paid: Rs.", amount)
+        print("Remaining balance: Rs.",
+              result["remaining_balance"])
+
+        #step 9: update behavioural history
+
+        if evaluation["severity"] == severity_normal:
+            update_history(customer_id, amount)
+
+    else:
+        print("Transaction failed:", result["reason"])
