@@ -40,8 +40,63 @@ def get_next_alert():
     return None
 
 def display_all_alerts():
-    for sev in range(5, 0, -1):
-        print(f"--- Severity {sev} ---")
-        for alert in alert_queues[sev]:
-            print(alert["alert_id"], alert["timestamp"],
-                  alert["customer_id"], alert["reasons"])
+
+    severity_labels = {
+        5: "CRITICAL",
+        4: "HIGH",
+        3: "ELEVATED",
+        2: "MODERATE",
+        1: "LOW"
+    }
+
+    total = 0
+
+    for severity in alert_queues:
+        total += alert_queues[severity].size()
+
+    print("\n" + "=" * 50)
+    print("    SECUREPAY | SUSPICIOUS ACTIVITY REPORT")
+    print("=" * 50)
+
+    print("Total pending alerts:", total)
+
+    if total == 0:
+        print("No suspicious alerts pending review.")
+        return
+
+    for severity in range(5, 0, -1):
+
+        if alert_queues[severity].is_empty():
+            continue
+
+        print("\n" + "-" * 50)
+        print("SEVERITY", severity, "-", severity_labels[severity])
+        print("-" * 50)
+
+        for alert in alert_queues[severity]:
+
+            print("\nCustomer ID:", alert["customer_id"])
+            print("Event type:", alert["event_type"])
+            print("Event ID:", alert["event_id"])
+
+            details = alert["details"]
+
+            if "amount" in details:
+                print("Amount: Rs.", details["amount"])
+
+            behaviour = details.get("behaviour")
+
+            if behaviour is not None:
+
+                if behaviour["threshold"] is not None:
+                    print("Historical average: Rs.", behaviour["average"])
+                    print("Personal threshold: Rs.", behaviour["threshold"])
+
+            print("Reasons:")
+
+            for reason in alert["reasons"]:
+                print(" -", reason)
+
+            print("-" * 50)
+
+    print("\nEnd of report.")
