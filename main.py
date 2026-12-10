@@ -66,7 +66,21 @@ def review_alerts():
                 print("\n----- ALERT DETAILS -----")
 
                 for key, value in alert.items():
-                    print(key, ":", value)
+                    if key == "reasons":
+                        continue
+
+                    elif key == "reasons":
+                        print("\nReasons:")
+                        for reason in value:
+                            print(" -", reason)
+
+                    elif key =="details":
+                        print("\nAdditional details:")
+                        for k, v in value.items():
+                            print(k.replace("-", " ").title(), ":", v)
+
+                    else:
+                        print(key.replace("-", " ").title(), ":", value)
 
         elif choice == "3":
             break
